@@ -1,0 +1,221 @@
+import AppKit
+import IOKit.hid
+
+// amunds1-dev/zmk-layer-overlay's 32-byte layer-state report.
+struct LayerReport {
+    let index: UInt8
+    let name: String
+
+    init?(_ bytes: [UInt8]) {
+        guard bytes.count == 32, bytes[0] == 0x4c, bytes[1] == 1,
+              let end = bytes[8...].firstIndex(of: 0),
+              let raw = String(bytes: bytes[8..<end], encoding: .utf8),
+              !raw.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+        else { return nil }
+        index = bytes[2]
+        var label = raw.trimmingCharacters(in: .whitespaces)
+        if label.hasSuffix(" mirrored") { label.removeLast(9) }
+        if label.hasSuffix("_M") { label.removeLast(2) }
+        if label == "MIRROR" { label = "BASE" }
+        if label == "STAY" { label = "LAYERS" }
+        name = label.isEmpty ? "Layer \(index)" : label
+    }
+}
+
+final class Connection {
+    let device: IOHIDDevice
+    let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
+    var report: LayerReport?
+    var received: Date?
+    init(_ device: IOHIDDevice) { self.device = device }
+    deinit { buffer.deallocate() }
+}
+
+final class App: NSObject, NSApplicationDelegate {
+    static let widthKey = "menuBarWidth"
+    static func reservedWidth(previous: CGFloat, required: CGFloat) -> CGFloat {
+        max(80, previous, ceil(required))
+    }
+    let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+    var connections: [Connection] = []
+    var status: NSStatusItem?
+    var timer: Timer?
+    let monitor = CommandLine.arguments.contains("--monitor")
+    let demo = CommandLine.arguments.contains("--demo")
+    var demoIndex = 0
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if !monitor {
+            let width = Self.reservedWidth(previous: UserDefaults.standard.double(forKey: Self.widthKey),
+                                           required: 0)
+            status = NSStatusBar.system.statusItem(withLength: width)
+            status?.button?.alignment = .left
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Quit ZMK Layer", action: #selector(quit), keyEquivalent: "q").target = self
+            status?.menu = menu
+        }
+        if demo {
+            show("NAV", detail: "Demo — no keyboard connection")
+            timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                let labels = ["BASE", "SYM", "NAV", "MAC", "APP", "CODE", "LAYERS"]
+                self.demoIndex = (self.demoIndex + 1) % labels.count
+                self.show(labels[self.demoIndex], detail: "Demo — no keyboard connection")
+            }
+            return
+        }
+        show("—", detail: "Waiting for Toucan Raw HID firmware")
+        IOHIDManagerSetDeviceMatching(manager, [kIOHIDDeviceUsagePageKey: 0xff60,
+                                               kIOHIDDeviceUsageKey: 0x61] as CFDictionary)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        IOHIDManagerRegisterDeviceMatchingCallback(manager, { context, result, _, device in
+            guard result == kIOReturnSuccess, let context else { return }
+            Unmanaged<App>.fromOpaque(context).takeUnretainedValue().connect(device)
+        }, context)
+        IOHIDManagerRegisterDeviceRemovalCallback(manager, { context, _, _, device in
+            guard let context else { return }
+            Unmanaged<App>.fromOpaque(context).takeUnretainedValue().disconnect(device)
+        }, context)
+        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        guard result == kIOReturnSuccess else {
+            show("!", detail: "Cannot open HID (\(result)). Check macOS Input Monitoring permissions.")
+            return
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.connections.forEach { self.query($0.device) }
+            self.refresh()
+        }
+    }
+
+    func connect(_ device: IOHIDDevice) {
+        let product = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? ""
+        guard product.localizedCaseInsensitiveContains("toucan"),
+              !connections.contains(where: { CFEqual($0.device, device) }) else { return }
+        let connection = Connection(device)
+        connections.append(connection)
+        IOHIDDeviceRegisterInputReportCallback(device, connection.buffer, 64, { context, result, sender, _, _, data, length in
+            guard result == kIOReturnSuccess, let context, let sender else { return }
+            let app = Unmanaged<App>.fromOpaque(context).takeUnretainedValue()
+            let device = Unmanaged<IOHIDDevice>.fromOpaque(sender).takeUnretainedValue()
+            guard let connection = app.connections.first(where: { CFEqual($0.device, device) }),
+                  let report = LayerReport(Array(UnsafeBufferPointer(start: data, count: length))) else { return }
+            connection.report = report
+            connection.received = Date()
+            app.refresh()
+        }, Unmanaged.passUnretained(self).toOpaque())
+        query(device)
+    }
+
+    func disconnect(_ device: IOHIDDevice) {
+        if let connection = connections.first(where: { CFEqual($0.device, device) }) {
+            IOHIDDeviceRegisterInputReportCallback(device, connection.buffer, 64, nil, nil)
+        }
+        connections.removeAll { CFEqual($0.device, device) }
+        refresh()
+    }
+
+    func query(_ device: IOHIDDevice) {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        bytes[0] = 0x4c
+        bytes[1] = 0x3f
+        let result = bytes.withUnsafeBufferPointer {
+            IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 0, $0.baseAddress!, $0.count)
+        }
+        if result != kIOReturnSuccess {
+            fputs("Layer query failed: \(result)\n", stderr)
+        }
+    }
+
+    func refresh() {
+        let active = connections.filter { $0.received != nil }
+            .max { $0.received! < $1.received! }
+        guard let active, let received = active.received, Date().timeIntervalSince(received) < 15,
+              let report = active.report else {
+            show("—", detail: connections.isEmpty ? "Toucan disconnected" : "Waiting for layer report")
+            return
+        }
+        show(report.name, detail: "Toucan · layer \(report.index)")
+    }
+
+    var lastDisplay = ""
+    func show(_ title: String, detail: String) {
+        if let status, let button = status.button {
+            let font = button.font ?? NSFont.menuBarFont(ofSize: 0)
+            let required = (title as NSString).size(withAttributes: [.font: font]).width + 20
+            // The protocol only supplies the current name; retain the widest seen across launches.
+            let width = Self.reservedWidth(previous: status.length, required: required)
+            if width > status.length {
+                status.length = width
+                UserDefaults.standard.set(Double(width), forKey: Self.widthKey)
+            }
+        }
+        status?.button?.title = title
+        status?.button?.toolTip = detail
+        status?.button?.setAccessibilityLabel("Keyboard layer: \(title). \(detail)")
+        if monitor && lastDisplay != title + detail {
+            print("\(title) — \(detail)")
+            fflush(stdout)
+        }
+        lastDisplay = title + detail
+    }
+
+    @objc func quit() { NSApplication.shared.terminate(nil) }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        timer?.invalidate()
+        for connection in connections {
+            IOHIDDeviceRegisterInputReportCallback(connection.device, connection.buffer, 64, nil, nil)
+        }
+        IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        connections.removeAll()
+    }
+}
+
+func selfTest() {
+    let initialWidth = App.reservedWidth(previous: 0, required: 0)
+    let font = NSFont.menuBarFont(ofSize: 0)
+    for label in ["BASE", "LAYERS", "NAV", "—"] {
+        let required = (label as NSString).size(withAttributes: [.font: font]).width + 20
+        precondition(App.reservedWidth(previous: initialWidth, required: required) == initialWidth)
+    }
+    let expandedWidth = App.reservedWidth(previous: initialWidth, required: 140.5)
+    precondition(expandedWidth == 141)
+    precondition(App.reservedWidth(previous: expandedWidth, required: 30) == expandedWidth)
+    func packet(_ name: String, index: UInt8 = 2) -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        bytes[0] = 0x4c; bytes[1] = 1; bytes[2] = index
+        bytes.replaceSubrange(8..<(8 + name.utf8.count), with: name.utf8)
+        return bytes
+    }
+    for (input, output) in [("NAV", "NAV"), ("BASE mirrored", "BASE"), ("CODE_M", "CODE"),
+                            ("MIRROR", "BASE"), ("STAY_M", "LAYERS"), ("LAYERS mirrored", "LAYERS"),
+                            ("", "Layer 2"), ("日本語", "日本語")] {
+        precondition(LayerReport(packet(input))?.name == output)
+    }
+    precondition(LayerReport([]) == nil)
+    precondition(LayerReport(Array(packet("NAV").dropLast())) == nil)
+    var invalid = packet("NAV"); invalid[1] = 2
+    precondition(LayerReport(invalid) == nil)
+    invalid = packet("NAV"); invalid[0] = 0
+    precondition(LayerReport(invalid) == nil)
+    invalid = packet("NAV"); invalid[8] = 0xff
+    precondition(LayerReport(invalid) == nil)
+    invalid = packet("NAV"); invalid.replaceSubrange(8..<32, with: repeatElement(UInt8(65), count: 24))
+    precondition(LayerReport(invalid) == nil)
+    precondition(LayerReport(packet("NAV\n")) == nil)
+    precondition(LayerReport(packet("NEW", index: 27))?.index == 27)
+    print("Layer report self-tests passed")
+}
+
+if CommandLine.arguments.contains("--self-test") {
+    selfTest()
+} else {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let delegate = App()
+    app.delegate = delegate
+    withExtendedLifetime(delegate) { app.run() }
+}

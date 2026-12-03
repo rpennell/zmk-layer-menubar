@@ -1,0 +1,121 @@
+# ZMK Layer Menu Bar
+
+Native macOS menu-bar text for the Toucan2's active ZMK layer. No package dependencies;
+uses AppKit and IOKit. Build with Apple's Swift compiler (Xcode Command Line Tools).
+The keyboard continues to work without this helper.
+
+## Build and run
+
+```sh
+./scripts/build.sh
+.build/zmk-layer-menubar
+```
+
+The label has a stable, left-aligned slot (80 points initially). It expands only for a
+longer name and remembers that width across launches, so shorter names never shift
+neighboring menu-bar items.
+
+Click the menu-bar label to quit. `—` means disconnected or awaiting a valid report;
+`!` means HID access failed (hover for details). The helper opens only the vendor Raw HID
+collection, without exclusive access to the keyboard. It never reads ordinary keystrokes
+or changes key bindings.
+
+```sh
+.build/zmk-layer-menubar --demo       # cycling menu-bar labels, no HID access
+.build/zmk-layer-menubar --monitor    # print changes instead of showing a menu-bar item
+.build/zmk-layer-menubar --self-test  # report parser and layer-label checks
+```
+
+The product name must contain `Toucan` (case-insensitive). USB and Bluetooth use the same
+protocol; both need testing with the updated physical keyboard. Bluetooth may require
+removing/re-pairing the keyboard after adding a HID service; do not clear bonds preemptively.
+If macOS denies access, check System Settings → Privacy & Security → Input Monitoring.
+Unsigned-helper behavior on managed work Macs has not been tested.
+
+## Firmware
+
+Add these pinned projects to your ZMK config's `west.yml`, under `manifest.projects`:
+
+```yaml
+- name: zmk-raw-hid
+  url: https://github.com/zzeneg/zmk-raw-hid
+  revision: 6a37765dfab6197292e7a9f47305dcf87386d56a
+- name: zmk-layer-overlay
+  url: https://github.com/amunds1-dev/zmk-layer-overlay
+  revision: 09952901aea87c64008d7e6c4a001ab6f82c01b5
+```
+
+Add `raw_hid_adapter` to the central half's existing shield list in `build.yaml`.
+Set `CONFIG_LAYER_OVERLAY_KEY_REPORT=n` in the central half's configuration; the menu-bar
+helper needs only layer reports, not pressed-key positions. Build and flash that half using
+your keyboard's normal procedure. Stock ZMK firmware does not provide these reports.
+
+The [overlay module](https://github.com/amunds1-dev/zmk-layer-overlay) supplies the layer
+listener and query response; [Raw HID](https://github.com/zzeneg/zmk-raw-hid) supplies the
+transport. The listener's API calls exist in ZMK v0.3, but firmware compatibility must be
+validated for your board and configuration.
+
+Names come from the firmware's actual active layer, not a separately maintained index table.
+Set `display-name` on your keymap layers, or name them through ZMK Studio. Renamed/reordered
+layers work without rebuilding this helper. `BASE mirrored`/`MIRROR` display as `BASE`,
+`_M`/` mirrored` suffixes are removed, and `STAY` displays as `LAYERS`.
+An unnamed layer displays `Layer N` instead of guessing.
+
+## Optional login startup
+
+For a checkout at `~/sources/zmk-layer-menubar`, save the following as
+`~/Library/LaunchAgents/local.zmk-layer-menubar.plist` after building. Adjust the executable
+path if your checkout lives elsewhere. The shell expands `$HOME` at launch time.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.zmk-layer-menubar</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string><string>-c</string>
+    <string>exec "$HOME/sources/zmk-layer-menubar/.build/zmk-layer-menubar"</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+</dict>
+</plist>
+```
+
+Start immediately:
+
+```sh
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.zmk-layer-menubar.plist"
+```
+
+Stop and disable login startup:
+
+```sh
+launchctl bootout "gui/$(id -u)/local.zmk-layer-menubar"
+rm "$HOME/Library/LaunchAgents/local.zmk-layer-menubar.plist"
+```
+
+There is no KeepAlive: choosing Quit keeps it stopped until you start it again or log in.
+
+## Privacy
+
+The helper has no network calls, analytics, or account integration. It reads layer-state
+reports locally and sends only state queries to the keyboard. Only the reserved menu-bar
+width is saved in user preferences. Monitor mode prints layer names to standard output.
+Build products, logs and local handoff notes are excluded from the published repository.
+
+## Protocol and checks
+
+Usage page `0xFF60`, usage `0x61`, report ID 0, 32 bytes. Layer reports start `4C 01`;
+byte 2 is the active index, byte 3 the stable layer ID, bytes 4–7 the active mask, and
+bytes 8–31 a NUL-terminated UTF-8 name. Other types, wrong sizes, invalid UTF-8 and control
+characters are ignored. Queries are `4C 3F` padded to 32 bytes. Query on attach and every
+five seconds recovers initial state, sleep/wake and lost reports. After 15 seconds without
+a valid reply the label clears instead of retaining stale state. With USB and Bluetooth
+both attached, the most recent valid report wins.
+
+`./scripts/build.sh` compiles the native binary and runs assertion-based protocol tests.
+The self-test needs no keyboard or UI access. Demo and monitor startup were smoke-tested;
+real layer transitions, macOS permissions, reconnects and Bluetooth remain hardware checks.
