@@ -4,6 +4,7 @@ import IOKit.hid
 // amunds1-dev/zmk-layer-overlay's 32-byte layer-state report.
 struct LayerReport {
     let index: UInt8
+    let rawName: String
     let name: String
 
     init?(_ bytes: [UInt8]) {
@@ -13,6 +14,7 @@ struct LayerReport {
               !raw.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
         else { return nil }
         index = bytes[2]
+        rawName = raw.trimmingCharacters(in: .whitespaces)
         var label = raw.trimmingCharacters(in: .whitespaces)
         if label.hasSuffix(" mirrored") { label.removeLast(9) }
         if label.hasSuffix("_M") { label.removeLast(2) }
@@ -43,6 +45,14 @@ final class App: NSObject, NSApplicationDelegate {
     let monitor = CommandLine.arguments.contains("--monitor")
     let demo = CommandLine.arguments.contains("--demo")
     var demoIndex = 0
+    var overlay: Overlay?
+    var overlayItem: NSMenuItem?
+    var hotkey: OverlayHotkey?
+
+    @objc func toggleOverlay() {
+        guard let overlay else { return }
+        overlay.setEnabled(!overlay.enabled)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !monitor {
@@ -50,7 +60,23 @@ final class App: NSObject, NSApplicationDelegate {
                                            required: 0)
             status = NSStatusBar.system.statusItem(withLength: width)
             status?.button?.alignment = .left
+            let mapURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+                .deletingLastPathComponent().appendingPathComponent("keymap.json")
+            let map = (try? Data(contentsOf: mapURL)).flatMap { try? Keymap(data: $0) }
+            overlay = Overlay(map: map)
             let menu = NSMenu()
+            let item = menu.addItem(withTitle: "Show Keymap (F18)", action: #selector(toggleOverlay), keyEquivalent: "")
+            item.target = self
+            overlayItem = item
+            overlay?.onChange = { [weak self] enabled in self?.overlayItem?.state = enabled ? .on : .off }
+            overlay?.setEnabled(overlay?.enabled ?? false)
+            hotkey = OverlayHotkey { [weak self] in self?.toggleOverlay() }
+            if let result = hotkey?.register(), result != 0 {
+                item.title = "Show Keymap (F18 unavailable)"
+                item.toolTip = "Another app may own F18. Menu toggle is still available. Error: \(result)"
+                fputs("Cannot register F18: \(result)\n", stderr)
+            }
+            menu.addItem(.separator())
             menu.addItem(withTitle: "Quit ZMK Layer", action: #selector(quit), keyEquivalent: "q").target = self
             status?.menu = menu
         }
@@ -136,11 +162,12 @@ final class App: NSObject, NSApplicationDelegate {
             show("—", detail: connections.isEmpty ? "Toucan disconnected" : "Waiting for layer report")
             return
         }
-        show(report.name, detail: "Toucan · layer \(report.index)")
+        show(report.name, detail: "Toucan · layer \(report.index)", rawName: report.rawName)
     }
 
     var lastDisplay = ""
-    func show(_ title: String, detail: String) {
+    func show(_ title: String, detail: String, rawName: String? = nil) {
+        overlay?.update(name: rawName ?? (demo ? title : nil), detail: detail)
         if let status, let button = status.button {
             let font = button.font ?? NSFont.menuBarFont(ofSize: 0)
             let required = (title as NSString).size(withAttributes: [.font: font]).width + 20
@@ -165,6 +192,8 @@ final class App: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
+        hotkey = nil
+        overlay?.panel.orderOut(nil)
         for connection in connections {
             IOHIDDeviceRegisterInputReportCallback(connection.device, connection.buffer, 64, nil, nil)
         }
@@ -207,7 +236,17 @@ func selfTest() {
     precondition(LayerReport(invalid) == nil)
     precondition(LayerReport(packet("NAV\n")) == nil)
     precondition(LayerReport(packet("NEW", index: 27))?.index == 27)
-    print("Layer report self-tests passed")
+    precondition(LayerReport(packet("BASE mirrored"))?.rawName == "BASE mirrored")
+    let fixture: [String: [Any]] = ["BASE": Array(repeating: "A", count: 42),
+        "MIRROR": Array(repeating: ["t": "B", "s": "!", "h": "hold"], count: 42),
+        "LAYER": Array(repeating: "Pick", count: 42), "BAD": ["short"]]
+    let map = try! Keymap(data: JSONSerialization.data(withJSONObject: fixture))
+    precondition(map.keys(for: "BASE")?.first?.tap == "A")
+    precondition(map.keys(for: "BASE mirrored")?.first?.tap == "B")
+    precondition(map.keys(for: "BASE_M")?.first?.shift == "!")
+    precondition(map.keys(for: "STAY")?.first?.tap == "Pick")
+    precondition(map.keys(for: "UNKNOWN") == nil && map.keys(for: "BAD") == nil)
+    print("Layer report and keymap self-tests passed")
 }
 
 if CommandLine.arguments.contains("--self-test") {

@@ -11,7 +11,7 @@ Native macOS menu-bar text for the Toucan2's active ZMK layer. No package depend
 
 The label has a stable, left-aligned slot (80 points initially). It expands only for a longer name and remembers that width across launches, so shorter names never shift neighboring menu-bar items.
 
-Click the menu-bar label to quit. `—` means disconnected or awaiting a valid report; `!` means HID access failed (hover for details). The helper opens only the vendor Raw HID collection, without exclusive access to the keyboard. It never reads ordinary keystrokes or changes key bindings.
+Click the menu-bar label for **Show Keymap (F18)** or Quit. `—` means disconnected or awaiting a valid report; `!` means HID access failed (hover for details). The helper opens only the vendor Raw HID collection, without exclusive access to the keyboard. It never reads ordinary keystrokes or changes key bindings.
 
 ```sh
 .build/zmk-layer-menubar --demo       # cycling menu-bar labels, no HID access
@@ -85,3 +85,48 @@ The helper has no network calls, analytics, or account integration. It reads lay
 Usage page `0xFF60`, usage `0x61`, report ID 0, 32 bytes. Layer reports start `4C 01`; byte 2 is the active index, byte 3 the stable layer ID, bytes 4–7 the active mask, and bytes 8–31 a NUL-terminated UTF-8 name. Other types, wrong sizes, invalid UTF-8 and control characters are ignored. Queries are `4C 3F` padded to 32 bytes. Query on attach and every five seconds recovers initial state, sleep/wake and lost reports. After 15 seconds without a valid reply the label clears instead of retaining stale state. With USB and Bluetooth both attached, the most recent valid report wins.
 
 `./scripts/build.sh` compiles the native binary and runs assertion-based protocol tests. The self-test needs no keyboard or UI access. Demo and monitor startup were smoke-tested; real layer transitions, macOS permissions, reconnects and Bluetooth remain hardware checks.
+
+## Floating keymap overlay
+
+Choose **Show Keymap (F18)** in the menu-bar menu to enable or disable the overlay.
+The checkmark and visibility are saved across launches. Closing the floating window
+also disables it. It stays above ordinary windows without taking keyboard focus,
+can be dragged/resized, and remembers its window frame.
+
+**F18** is registered globally, without modifiers or Input Monitoring permission.
+A keyboard key or macro that sends F18 toggles the same setting. This does not assign
+a Toucan key: no firmware is changed. If another app already owns F18, the menu
+reports it as unavailable and remains usable. The shortcut is currently fixed to F18.
+
+Export diagrams from a dotfiles checkout, then build and restart the helper:
+
+```sh
+./scripts/export-keymap.sh ~/sources/dotfiles
+./scripts/build.sh
+launchctl kickstart -k "gui/$(id -u)/local.zmk-layer-menubar"
+```
+
+The exporter uses keymap-drawer through uvx at build time, not at runtime. It reads
+(but never regenerates or changes) the keymap and its label configuration. Private
+layout data stays in the ignored `.build/keymap.json` beside the executable.
+All 42 keys, shifted/held labels and mirrored layouts are included. The active report's
+raw layer name selects the drawing, not the simplified menu-bar label.
+
+The overlay explicitly says **Local keymap preview**: it cannot verify that source
+matches the flashed firmware or Studio overrides. Re-export after layout edits.
+Missing files, unknown layer names and disconnection show a placeholder rather than
+an unrelated or stale diagram. It does not highlight pressed keys.
+
+### Overlay checks
+
+With the live helper stopped so F18 is free:
+
+```sh
+xcrun swiftc -o .build/overlay-test Sources/Overlay.swift tests/main.swift -framework AppKit -framework Carbon
+.build/overlay-test
+```
+
+This checks saved visibility, close-to-disable, focus behavior, F18 registration and
+its event handler, mirror lookup and disconnection. It renders `.build/overlay-preview.png`
+for visual inspection. Physical key delivery and fullscreen/Space behavior still need
+interactive hardware checks; the automated test sends a Carbon hotkey event directly.
