@@ -165,8 +165,11 @@ final class App: NSObject, NSApplicationDelegate {
         show(report.name, detail: "Toucan · layer \(report.index)", rawName: report.rawName)
     }
 
-    var lastDisplay = ""
+    var lastDisplay: (String, String, String?)?
     func show(_ title: String, detail: String, rawName: String? = nil) {
+        // Poll replies repeat the same state; do not resubmit it to the menu-bar renderer.
+        let display = (title, detail, rawName)
+        if let lastDisplay, lastDisplay == display { return }
         overlay?.update(name: rawName ?? (demo ? title : nil), detail: detail)
         if let status, let button = status.button {
             let font = button.font ?? NSFont.menuBarFont(ofSize: 0)
@@ -181,11 +184,11 @@ final class App: NSObject, NSApplicationDelegate {
         status?.button?.title = title
         status?.button?.toolTip = detail
         status?.button?.setAccessibilityLabel("Keyboard layer: \(title). \(detail)")
-        if monitor && lastDisplay != title + detail {
+        if monitor {
             print("\(title) — \(detail)")
             fflush(stdout)
         }
-        lastDisplay = title + detail
+        lastDisplay = display
     }
 
     @objc func quit() { NSApplication.shared.terminate(nil) }
@@ -246,6 +249,20 @@ func selfTest() {
     precondition(map.keys(for: "BASE_M")?.first?.shift == "!")
     precondition(map.keys(for: "STAY")?.first?.tap == "Pick")
     precondition(map.keys(for: "UNKNOWN") == nil && map.keys(for: "BAD") == nil)
+    _ = NSApplication.shared
+    let displayApp = App()
+    let displayDefaults = UserDefaults(suiteName: "zmk-layer-menubar.render-test")!
+    displayApp.overlay = Overlay(defaults: displayDefaults, map: map)
+    displayApp.show("BASE", detail: "Layer 0", rawName: "BASE")
+    displayApp.overlay!.view.displayIfNeeded()
+    displayApp.overlay!.view.needsDisplay = false
+    displayApp.show("BASE", detail: "Layer 0", rawName: "BASE")
+    precondition(!displayApp.overlay!.view.needsDisplay, "Unchanged reports must not redraw")
+    displayApp.show("BASE", detail: "Layer 0", rawName: "BASE mirrored")
+    precondition(displayApp.overlay!.view.keys?.first?.tap == "B", "Mirror changes must update despite the same label")
+    displayApp.show("—", detail: "Toucan disconnected")
+    precondition(displayApp.overlay!.view.keys == nil)
+    precondition(displayApp.overlay!.view.heading == "Toucan disconnected")
     print("Layer report and keymap self-tests passed")
 }
 

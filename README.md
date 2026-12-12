@@ -11,6 +11,8 @@ Native macOS menu-bar text for the Toucan2's active ZMK layer. No package depend
 
 The label has a stable, left-aligned slot (80 points initially). It expands only for a longer name and remembers that width across launches, so shorter names never shift neighboring menu-bar items.
 
+Repeated reports leave the menu-bar item and overlay untouched unless the label, detail, or raw layer name changes. Polling still runs every five seconds, without continuously resubmitting unchanged UI state to macOS.
+
 Click the menu-bar label for **Show Keymap (F18)** or Quit. `—` means disconnected or awaiting a valid report; `!` means HID access failed (hover for details). The helper opens only the vendor Raw HID collection, without exclusive access to the keyboard. It never reads ordinary keystrokes or changes key bindings.
 
 ```sh
@@ -84,7 +86,7 @@ The helper has no network calls, analytics, or account integration. It reads lay
 
 Usage page `0xFF60`, usage `0x61`, report ID 0, 32 bytes. Layer reports start `4C 01`; byte 2 is the active index, byte 3 the stable layer ID, bytes 4–7 the active mask, and bytes 8–31 a NUL-terminated UTF-8 name. Other types, wrong sizes, invalid UTF-8 and control characters are ignored. Queries are `4C 3F` padded to 32 bytes. Query on attach and every five seconds recovers initial state, sleep/wake and lost reports. After 15 seconds without a valid reply the label clears instead of retaining stale state. With USB and Bluetooth both attached, the most recent valid report wins.
 
-`./scripts/build.sh` compiles the native binary and runs assertion-based protocol tests. The self-test needs no keyboard or UI access. Demo and monitor startup were smoke-tested; real layer transitions, macOS permissions, reconnects and Bluetooth remain hardware checks.
+`./scripts/build.sh` compiles the native binary and runs assertion-based protocol and redraw-regression tests. The self-test needs no keyboard, but initializes AppKit for an offscreen overlay check. Demo and monitor startup were smoke-tested; real layer transitions, macOS permissions, reconnects and Bluetooth remain hardware checks.
 
 ## Floating keymap overlay
 
