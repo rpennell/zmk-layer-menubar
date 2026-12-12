@@ -24,7 +24,6 @@ jobs:
         with:
           name: macos-universal
           path: |
-            .build/release/zmk-layer-menubar-macos-universal.zip
             .build/release/zmk-layer-menubar-macos-universal.dmg
             .build/release/SHA256SUMS
           if-no-files-found: error
@@ -48,5 +47,4 @@ jobs:
         run: >-
           gh release create "$RELEASE_TAG" --verify-tag --generate-notes
           --title "$RELEASE_TAG"
-          release/zmk-layer-menubar-macos-universal.zip
           release/zmk-layer-menubar-macos-universal.dmg release/SHA256SUMS

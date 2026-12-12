@@ -19,9 +19,6 @@ case "$architectures" in
   *) echo "Unexpected architectures: $architectures" >&2; exit 1 ;;
 esac
 "$stage/zmk-layer-menubar/zmk-layer-menubar" --self-test
-cp README.md "$stage/zmk-layer-menubar/README.md"
-archive="$PWD/.build/release/zmk-layer-menubar-macos-universal.zip"
-ditto -c -k --norsrc --noextattr --keepParent "$stage/zmk-layer-menubar" "$archive"
 app="$stage/dmg/ZMK Layer.app"
 mkdir -p "$app/Contents/MacOS"
 cp "$stage/zmk-layer-menubar/zmk-layer-menubar" "$app/Contents/MacOS/"
@@ -34,4 +31,4 @@ hdiutil create -ov -format UDZO -volname 'ZMK Layer' \
   -srcfolder "$stage/dmg" .build/release/zmk-layer-menubar-macos-universal.dmg
 hdiutil verify .build/release/zmk-layer-menubar-macos-universal.dmg
 cd .build/release
-shasum -a 256 zmk-layer-menubar-macos-universal.zip zmk-layer-menubar-macos-universal.dmg > SHA256SUMS
+shasum -a 256 zmk-layer-menubar-macos-universal.dmg > SHA256SUMS
