@@ -62,7 +62,11 @@ final class App: NSObject, NSApplicationDelegate {
             status?.button?.alignment = .left
             let mapURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
                 .deletingLastPathComponent().appendingPathComponent("keymap.json")
-            let map = (try? Data(contentsOf: mapURL)).flatMap { try? Keymap(data: $0) }
+            let userMapURL = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/ZMK Layer/keymap.json")
+            let map = [userMapURL, mapURL].lazy.compactMap { url in
+                (try? Data(contentsOf: url)).flatMap { try? Keymap(data: $0) }
+            }.first
             overlay = Overlay(map: map)
             let menu = NSMenu()
             let item = menu.addItem(withTitle: "Show Keymap (F18)", action: #selector(toggleOverlay), keyEquivalent: "")
@@ -267,6 +271,7 @@ func selfTest() {
 }
 
 if CommandLine.arguments.contains("--self-test") {
+    NSApplication.shared.setActivationPolicy(.prohibited)
     selfTest()
 } else {
     let app = NSApplication.shared
