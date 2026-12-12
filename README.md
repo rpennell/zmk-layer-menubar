@@ -8,6 +8,8 @@ Native macOS menu-bar text for the Toucan2's active ZMK layer. No package depend
 
 The universal DMG supports Apple Silicon and Intel on macOS 13 or later. Open the DMG, drag **ZMK Layer.app** to **Applications**, and open it. Quit an existing copy of the helper first. No compiler is needed. Builds are ad-hoc signed, **not Developer ID signed or notarized**, so a downloaded build may require explicit approval through macOS Privacy & Security.
 
+**First launch:** follow [the installation instructions](packaging/INSTALL.txt), also included as **READ ME FIRST.txt** in the DMG. Approval is required for this unnotarized build. The app has no Dock icon or startup window; a disconnected keyboard appears as `—` in the top-right menu bar.
+
 The download includes no personal keymap. For the optional overlay, place your locally exported `keymap.json` in `~/Library/Application Support/ZMK Layer/`. The helper also falls back to a file beside its executable for source installations. Do not modify the signed app bundle. Login startup is optional: add the installed app under System Settings → General → Login Items, or adapt the launch-agent example below for a source installation.
 
 Maintainers can build the DMG and SHA-256 checksum with `sh scripts/package.sh`. GitHub Actions cross-compiles both architectures, verifies the universal binary and app signature, runs its self-tests on the runner's native architecture, verifies the disk image, and uploads the disk image and checksum. Intel execution and physical keyboard behavior are separate hardware checks.

@@ -26,6 +26,7 @@ jobs:
           path: |
             .build/release/zmk-layer-menubar-macos-universal.dmg
             .build/release/SHA256SUMS
+            .build/release/INSTALL.txt
           if-no-files-found: error
 
   release:
@@ -46,5 +47,5 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: >-
           gh release create "$RELEASE_TAG" --verify-tag --generate-notes
-          --title "$RELEASE_TAG"
+          --title "$RELEASE_TAG" --notes-file release/INSTALL.txt
           release/zmk-layer-menubar-macos-universal.dmg release/SHA256SUMS

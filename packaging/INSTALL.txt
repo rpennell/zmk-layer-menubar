@@ -1,0 +1,23 @@
+ZMK Layer — installation and first launch
+
+This build is ad-hoc signed, NOT Apple Developer ID signed or notarized.
+macOS blocks its first launch by default. Proceed only if you trust this
+project and intentionally downloaded this release.
+
+1. Drag ZMK Layer.app to Applications. Quit any older running copy first.
+2. Open ZMK Layer from Applications, not from the mounted disk image.
+3. If macOS says “Not Opened”, choose Done — NOT Move to Trash.
+4. Open System Settings > Privacy & Security. Under Security, choose
+   Open Anyway for ZMK Layer. Confirm and authenticate with Touch ID or
+   your administrator password when macOS asks.
+5. Look in the TOP-RIGHT MENU BAR, not the Dock. There is no startup window.
+   The label is “—” when no Toucan layer report is available. Click it for
+   Show Keymap (F18) or Quit ZMK Layer.
+
+Apple's explanation: https://support.apple.com/en-us/102445
+
+The optional keymap overlay needs your own keymap.json in:
+~/Library/Application Support/ZMK Layer/
+No personal keymap is included. Login startup is not enabled automatically.
+
+This installer never disables Gatekeeper or removes quarantine attributes.

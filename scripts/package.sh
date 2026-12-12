@@ -26,6 +26,8 @@ cp packaging/Info.plist "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 cp README.md "$stage/dmg/README.md"
+cp packaging/INSTALL.txt "$stage/dmg/READ ME FIRST.txt"
+cp packaging/INSTALL.txt .build/release/INSTALL.txt
 ln -s /Applications "$stage/dmg/Applications"
 hdiutil create -ov -format UDZO -volname 'ZMK Layer' \
   -srcfolder "$stage/dmg" .build/release/zmk-layer-menubar-macos-universal.dmg
