@@ -41,9 +41,9 @@ final class App: NSObject, NSApplicationDelegate {
     let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     var connections: [Connection] = []
     var status: NSStatusItem?
-    var timer: Timer?
     let monitor = CommandLine.arguments.contains("--monitor")
     let demo = CommandLine.arguments.contains("--demo")
+    let demoLabels = ["NAV", "MAC", "APP", "CODE", "LAYERS", "BASE", "SYM"]
     var demoIndex = 0
     var overlay: Overlay?
     var overlayItem: NSMenuItem?
@@ -52,6 +52,11 @@ final class App: NSObject, NSApplicationDelegate {
     @objc func toggleOverlay() {
         guard let overlay else { return }
         overlay.setEnabled(!overlay.enabled)
+    }
+
+    @objc func nextDemoLayer() {
+        demoIndex = (demoIndex + 1) % demoLabels.count
+        show(demoLabels[demoIndex], detail: "Demo — no keyboard connection")
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -80,18 +85,15 @@ final class App: NSObject, NSApplicationDelegate {
                 item.toolTip = "Another app may own F18. Menu toggle is still available. Error: \(result)"
                 fputs("Cannot register F18: \(result)\n", stderr)
             }
+            if demo {
+                menu.addItem(withTitle: "Next Demo Layer", action: #selector(nextDemoLayer), keyEquivalent: "").target = self
+            }
             menu.addItem(.separator())
             menu.addItem(withTitle: "Quit ZMK Layer", action: #selector(quit), keyEquivalent: "q").target = self
             status?.menu = menu
         }
         if demo {
-            show("NAV", detail: "Demo — no keyboard connection")
-            timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-                guard let self else { return }
-                let labels = ["BASE", "SYM", "NAV", "MAC", "APP", "CODE", "LAYERS"]
-                self.demoIndex = (self.demoIndex + 1) % labels.count
-                self.show(labels[self.demoIndex], detail: "Demo — no keyboard connection")
-            }
+            show(demoLabels[demoIndex], detail: "Demo — no keyboard connection")
             return
         }
         show("—", detail: "Waiting for Toucan Raw HID firmware")
@@ -112,11 +114,17 @@ final class App: NSObject, NSApplicationDelegate {
             show("!", detail: "Cannot open HID (\(result)). Check macOS Input Monitoring permissions.")
             return
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            self.connections.forEach { self.query($0.device) }
-            self.refresh()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake),
+            name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    @objc func didWake() {
+        for connection in connections {
+            connection.received = nil
+            connection.report = nil
         }
+        refresh()
+        for connection in connections { query(connection.device) }
     }
 
     func connect(_ device: IOHIDDevice) {
@@ -161,8 +169,7 @@ final class App: NSObject, NSApplicationDelegate {
     func refresh() {
         let active = connections.filter { $0.received != nil }
             .max { $0.received! < $1.received! }
-        guard let active, let received = active.received, Date().timeIntervalSince(received) < 15,
-              let report = active.report else {
+        guard let report = active?.report else {
             show("—", detail: connections.isEmpty ? "Toucan disconnected" : "Waiting for layer report")
             return
         }
@@ -171,7 +178,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     var lastDisplay: (String, String, String?)?
     func show(_ title: String, detail: String, rawName: String? = nil) {
-        // Poll replies repeat the same state; do not resubmit it to the menu-bar renderer.
+        // Duplicate reports can repeat the same state; do not resubmit it to the menu-bar renderer.
         let display = (title, detail, rawName)
         if let lastDisplay, lastDisplay == display { return }
         overlay?.update(name: rawName ?? (demo ? title : nil), detail: detail)
@@ -198,7 +205,7 @@ final class App: NSObject, NSApplicationDelegate {
     @objc func quit() { NSApplication.shared.terminate(nil) }
 
     func applicationWillTerminate(_ notification: Notification) {
-        timer?.invalidate()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         hotkey = nil
         overlay?.panel.orderOut(nil)
         for connection in connections {

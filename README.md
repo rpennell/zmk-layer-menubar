@@ -23,12 +23,12 @@ Maintainers can build the DMG and SHA-256 checksum with `sh scripts/package.sh`.
 
 The label has a stable, left-aligned slot (80 points initially). It expands only for a longer name and remembers that width across launches, so shorter names never shift neighboring menu-bar items.
 
-Repeated reports leave the menu-bar item and overlay untouched unless the label, detail, or raw layer name changes. Polling still runs every five seconds, without continuously resubmitting unchanged UI state to macOS.
+Repeated reports leave the menu-bar item and overlay untouched unless the label, detail, or raw layer name changes. The helper waits for HID events; it does not poll the keyboard.
 
 Click the menu-bar label for **Show Keymap (F18)** or Quit. `—` means disconnected or awaiting a valid report; `!` means HID access failed (hover for details). The helper opens only the vendor Raw HID collection, without exclusive access to the keyboard. It never reads ordinary keystrokes or changes key bindings.
 
 ```sh
-.build/zmk-layer-menubar --demo       # cycling menu-bar labels, no HID access
+.build/zmk-layer-menubar --demo       # use Next Demo Layer in the menu, no HID access
 .build/zmk-layer-menubar --monitor    # print changes instead of showing a menu-bar item
 .build/zmk-layer-menubar --self-test  # report parser and layer-label checks
 ```
@@ -96,7 +96,7 @@ The helper has no network calls, analytics, or account integration. It reads lay
 
 ## Protocol and checks
 
-Usage page `0xFF60`, usage `0x61`, report ID 0, 32 bytes. Layer reports start `4C 01`; byte 2 is the active index, byte 3 the stable layer ID, bytes 4–7 the active mask, and bytes 8–31 a NUL-terminated UTF-8 name. Other types, wrong sizes, invalid UTF-8 and control characters are ignored. Queries are `4C 3F` padded to 32 bytes. Query on attach and every five seconds recovers initial state, sleep/wake and lost reports. After 15 seconds without a valid reply the label clears instead of retaining stale state. With USB and Bluetooth both attached, the most recent valid report wins.
+Usage page `0xFF60`, usage `0x61`, report ID 0, 32 bytes. Layer reports start `4C 01`; byte 2 is the active index, byte 3 the stable layer ID, bytes 4–7 the active mask, and bytes 8–31 a NUL-terminated UTF-8 name. Other types, wrong sizes, invalid UTF-8 and control characters are ignored. Queries are `4C 3F` padded to 32 bytes. The helper queries once on attach and again on system wake. Between those events the firmware pushes layer changes. Silence does not expire a layer; disconnect removes that device’s report. With USB and Bluetooth both attached, the most recent valid report wins.
 
 `./scripts/build.sh` compiles the native binary and runs assertion-based protocol and redraw-regression tests. The self-test needs no keyboard, but initializes AppKit for an offscreen overlay check. Demo and monitor startup were smoke-tested; real layer transitions, macOS permissions, reconnects and Bluetooth remain hardware checks.
 
