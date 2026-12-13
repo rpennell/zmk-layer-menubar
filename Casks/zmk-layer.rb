@@ -7,7 +7,7 @@ cask "zmk-layer" do
   desc "Display the active Toucan keyboard layer in the menu bar"
   homepage "https://github.com/rpennell/zmk-layer-menubar"
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "ZMK Layer.app"
 end
