@@ -2,6 +2,17 @@
 
 Native macOS menu-bar text for the Toucan2's active ZMK layer. No package dependencies; uses AppKit and IOKit. Build with Apple's Swift compiler (Xcode Command Line Tools). The keyboard continues to work without this helper.
 
+## Homebrew
+
+```sh
+brew tap rpennell/zmk-layer https://github.com/rpennell/zmk-layer-menubar.git
+brew install --cask rpennell/zmk-layer/zmk-layer
+```
+
+If you already installed the identical DMG build, add `--adopt` to the install command.
+New stable releases update the cask automatically. Run `brew update && brew upgrade --cask zmk-layer`
+or include the app in your usual `brew upgrade`. No background updater is installed.
+
 ## Download
 
 [Download the latest DMG directly](https://github.com/rpennell/zmk-layer-menubar/releases/latest/download/zmk-layer-menubar-macos-universal.dmg). Versioned downloads are published to [GitHub Releases](https://github.com/rpennell/zmk-layer-menubar/releases) when a `v*` tag is pushed. Builds of `main` and pull requests are available under the [Actions run artifacts](https://github.com/rpennell/zmk-layer-menubar/actions/workflows/macos.yml) (GitHub sign-in required).
