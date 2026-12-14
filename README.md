@@ -24,13 +24,17 @@ See first-launch approval below.
 ```sh
 brew install --formula rpennell/zmk-layer/zmk-layer
 zmk-layer-menubar --self-test
-zmk-layer-menubar
+brew services start zmk-layer
 ```
 
-The formula installs a command, not an app in Applications. Run it from a logged-in
-desktop session. For login startup, replace the executable in the launch-agent
-example below with the output of `command -v zmk-layer-menubar`. Managed Macs
-must permit locally compiled software.
+The formula installs a command, not an app in Applications. Managed Macs must
+permit locally compiled software. Run `brew services start zmk-layer` from your
+desktop session without sudo to start now and at login. Quit any other copy
+first so only one helper registers F18.
+
+- **Quit** stops the helper until next login. Use `brew services restart zmk-layer` to reopen it.
+- `brew services stop zmk-layer` stops the helper and disables login startup.
+- For a one-off launch instead of login startup, run `zmk-layer-menubar` directly.
 
 Stable releases update both packages automatically. Run `brew update`, then
 `brew upgrade --cask zmk-layer` or `brew upgrade --formula zmk-layer`.

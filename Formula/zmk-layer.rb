@@ -4,6 +4,7 @@ class ZmkLayer < Formula
   url "https://github.com/rpennell/zmk-layer-menubar/archive/refs/tags/v1.0.3.tar.gz"
   sha256 "ffa995997448affcef92de1d887fa92270659a245091880176127b128ba1a47f"
   license "MIT"
+  revision 1
 
   depends_on macos: :ventura
 
@@ -14,8 +15,10 @@ class ZmkLayer < Formula
     bin.install "zmk-layer-menubar"
   end
 
-  def caveats
-    "Run zmk-layer-menubar from your graphical login session to start the menu bar helper."
+  service do
+    run opt_bin/"zmk-layer-menubar"
+    run_at_load true
+    keep_alive false
   end
 
   test do

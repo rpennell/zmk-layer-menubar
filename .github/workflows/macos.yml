@@ -65,6 +65,7 @@ jobs:
           formula=Formula/zmk-layer.rb
           current=$(awk -F'"' '/^  version / {print $2}' "$cask")
           if dpkg --compare-versions "$version" lt "$current"; then exit 0; fi
+          if [[ "$version" != "$current" ]]; then sed -i '/^  revision /d' "$formula"; fi
           (cd ../release && sha256sum --check SHA256SUMS)
           checksum=$(sha256sum ../release/zmk-layer-menubar-macos-universal.dmg | cut -d' ' -f1)
           sed -i -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$checksum\"/" "$cask"
