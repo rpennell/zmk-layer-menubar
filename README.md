@@ -4,14 +4,37 @@ Native macOS menu-bar text for the Toucan2's active ZMK layer. No package depend
 
 ## Homebrew
 
+Tap once, then choose **one** installation method (macOS 13 or later):
+
 ```sh
 brew tap rpennell/zmk-layer https://github.com/rpennell/zmk-layer-menubar.git
+```
+
+**Cask — prebuilt app** in Applications:
+
+```sh
 brew install --cask rpennell/zmk-layer/zmk-layer
 ```
 
 If you already installed the identical DMG build, add `--adopt` to the install command.
-New stable releases update the cask automatically. Run `brew update && brew upgrade --cask zmk-layer`
-or include the app in your usual `brew upgrade`. No background updater is installed.
+See first-launch approval below.
+
+**Formula — build locally** with Xcode Command Line Tools:
+
+```sh
+brew install --formula rpennell/zmk-layer/zmk-layer
+zmk-layer-menubar --self-test
+zmk-layer-menubar
+```
+
+The formula installs a command, not an app in Applications. Run it from a logged-in
+desktop session. For login startup, replace the executable in the launch-agent
+example below with the output of `command -v zmk-layer-menubar`. Managed Macs
+must permit locally compiled software.
+
+Stable releases update both packages automatically. Run `brew update`, then
+`brew upgrade --cask zmk-layer` or `brew upgrade --formula zmk-layer`.
+Quit and relaunch the helper after upgrading. No background updater is installed.
 
 ## Download
 

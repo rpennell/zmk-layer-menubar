@@ -53,7 +53,7 @@ jobs:
         with:
           ref: main
           path: tap
-      - name: Update Homebrew cask
+      - name: Update Homebrew cask and source formula
         working-directory: tap
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -62,12 +62,16 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
           version=${RELEASE_TAG#v}
           cask=Casks/zmk-layer.rb
+          formula=Formula/zmk-layer.rb
           current=$(awk -F'"' '/^  version / {print $2}' "$cask")
           if dpkg --compare-versions "$version" lt "$current"; then exit 0; fi
           (cd ../release && sha256sum --check SHA256SUMS)
           checksum=$(sha256sum ../release/zmk-layer-menubar-macos-universal.dmg | cut -d' ' -f1)
           sed -i -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$checksum\"/" "$cask"
+          url="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$RELEASE_TAG.tar.gz"
+          source_checksum=$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)
+          sed -i -e "s|^  url .*|  url \"$url\"|" -e "s/^  sha256 .*/  sha256 \"$source_checksum\"/" "$formula"
           git diff --quiet && exit 0
-          git add "$cask"
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update Homebrew cask to $version"
+          git add "$cask" "$formula"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update Homebrew cask and formula to $version"
           git push origin HEAD:main
