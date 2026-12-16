@@ -4,6 +4,7 @@ import IOKit.hid
 // amunds1-dev/zmk-layer-overlay's 32-byte layer-state report.
 struct LayerReport {
     let index: UInt8
+    let layerID: Int
     let rawName: String
     let name: String
 
@@ -14,6 +15,7 @@ struct LayerReport {
               !raw.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
         else { return nil }
         index = bytes[2]
+        layerID = Int(bytes[3])
         rawName = raw.trimmingCharacters(in: .whitespaces)
         var label = raw.trimmingCharacters(in: .whitespaces)
         if label.hasSuffix(" mirrored") { label.removeLast(9) }
@@ -25,11 +27,16 @@ struct LayerReport {
 }
 
 final class Connection {
+    let profileIndex: Int
     let device: IOHIDDevice
     let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
+    var pressed = PressedKeys()
     var report: LayerReport?
     var received: Date?
-    init(_ device: IOHIDDevice) { self.device = device }
+    init(_ device: IOHIDDevice, profileIndex: Int) {
+        self.device = device
+        self.profileIndex = profileIndex
+    }
     deinit { buffer.deallocate() }
 }
 
@@ -39,15 +46,59 @@ final class App: NSObject, NSApplicationDelegate {
         max(80, previous, ceil(required))
     }
     let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+    var profiles: [KeyboardProfile] = []
     var connections: [Connection] = []
     var status: NSStatusItem?
-    let monitor = CommandLine.arguments.contains("--monitor")
+    let monitor = CommandLine.arguments.contains("--monitor") || CommandLine.arguments.contains("--studio-monitor")
     let demo = CommandLine.arguments.contains("--demo")
     let demoLabels = ["NAV", "MAC", "APP", "CODE", "LAYERS", "BASE", "SYM"]
     var demoIndex = 0
     var overlay: Overlay?
     var overlayItem: NSMenuItem?
     var hotkey: OverlayHotkey?
+    var studio: StudioSession?
+    var studioConnection: Connection?
+    var studioStatus: NSMenuItem?
+    var paused = false
+    var requestBluetooth = false
+    let studioMonitor = CommandLine.arguments.contains("--studio-monitor")
+
+    @objc func retryStudio() {
+        requestBluetooth = true
+        restartStudio()
+    }
+
+    func restartStudio() {
+        studio = nil
+        studioConnection = nil
+        lastDisplay = nil
+        // Allow the previous serial source's cancellation handler to close first.
+        DispatchQueue.main.async { [weak self] in self?.refresh() }
+    }
+
+    @objc func pauseStudio(_ item: NSMenuItem) {
+        paused.toggle()
+        item.state = paused ? .on : .off
+        restartStudio()
+    }
+
+    func selectStudio(_ connection: Connection?) {
+        guard studioConnection !== connection else { return }
+        studio = nil
+        studioConnection = connection
+        lastDisplay = nil
+        guard let connection, !paused, !monitor || studioMonitor else { return }
+        let device = connection.device
+        let layout = profiles[connection.profileIndex].layout
+        studio = StudioSession(device: device, layout: layout) { [weak self] in
+            self?.lastDisplay = nil
+            self?.refresh()
+        }
+        let transport = IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String ?? ""
+        let allowPrompt = requestBluetooth || studioMonitor
+        requestBluetooth = false
+        studio?.start(transport: transport, allowPrompt: allowPrompt)
+    }
 
     @objc func toggleOverlay() {
         guard let overlay else { return }
@@ -60,19 +111,18 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let user = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/ZMK Layer")
+        let executable = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+            .deletingLastPathComponent()
+        profiles = KeyboardProfile.load(from: [user, executable, Bundle.main.resourceURL].compactMap { $0 })
         if !monitor {
             let width = Self.reservedWidth(previous: UserDefaults.standard.double(forKey: Self.widthKey),
                                            required: 0)
             status = NSStatusBar.system.statusItem(withLength: width)
             status?.button?.alignment = .left
-            let mapURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
-                .deletingLastPathComponent().appendingPathComponent("keymap.json")
-            let userMapURL = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/ZMK Layer/keymap.json")
-            let map = [userMapURL, mapURL].lazy.compactMap { url in
-                (try? Data(contentsOf: url)).flatMap { try? Keymap(data: $0) }
-            }.first
-            overlay = Overlay(map: map)
+            overlay = Overlay(map: nil)
+            if demo, let first = profiles.first { overlay?.select(first) }
             let menu = NSMenu()
             let item = menu.addItem(withTitle: "Show Keymap (F18)", action: #selector(toggleOverlay), keyEquivalent: "")
             item.target = self
@@ -85,6 +135,11 @@ final class App: NSObject, NSApplicationDelegate {
                 item.toolTip = "Another app may own F18. Menu toggle is still available. Error: \(result)"
                 fputs("Cannot register F18: \(result)\n", stderr)
             }
+            if !demo {
+                studioStatus = menu.addItem(withTitle: "Studio: waiting for keyboard", action: nil, keyEquivalent: "")
+                menu.addItem(withTitle: "Retry Studio Sync", action: #selector(retryStudio), keyEquivalent: "").target = self
+                menu.addItem(withTitle: "Pause Studio Sync", action: #selector(pauseStudio(_:)), keyEquivalent: "").target = self
+            }
             if demo {
                 menu.addItem(withTitle: "Next Demo Layer", action: #selector(nextDemoLayer), keyEquivalent: "").target = self
             }
@@ -96,7 +151,7 @@ final class App: NSObject, NSApplicationDelegate {
             show(demoLabels[demoIndex], detail: "Demo — no keyboard connection")
             return
         }
-        show("—", detail: "Waiting for Toucan Raw HID firmware")
+        show("—", detail: "Waiting for configured Raw HID keyboard")
         IOHIDManagerSetDeviceMatching(manager, [kIOHIDDeviceUsagePageKey: 0xff60,
                                                kIOHIDDeviceUsageKey: 0x61] as CFDictionary)
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -120,6 +175,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc func didWake() {
         for connection in connections {
+            connection.pressed = PressedKeys()
             connection.received = nil
             connection.report = nil
         }
@@ -129,16 +185,27 @@ final class App: NSObject, NSApplicationDelegate {
 
     func connect(_ device: IOHIDDevice) {
         let product = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? ""
-        guard product.localizedCaseInsensitiveContains("toucan"),
+        let vendor = (IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? NSNumber)?.uint16Value
+        let id = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.uint16Value
+        guard let index = profiles.firstIndex(where: {
+            $0.layout.matches(product: product, vendor: vendor, id: id)
+        }),
               !connections.contains(where: { CFEqual($0.device, device) }) else { return }
-        let connection = Connection(device)
+        let connection = Connection(device, profileIndex: index)
         connections.append(connection)
         IOHIDDeviceRegisterInputReportCallback(device, connection.buffer, 64, { context, result, sender, _, _, data, length in
             guard result == kIOReturnSuccess, let context, let sender else { return }
             let app = Unmanaged<App>.fromOpaque(context).takeUnretainedValue()
             let device = Unmanaged<IOHIDDevice>.fromOpaque(sender).takeUnretainedValue()
-            guard let connection = app.connections.first(where: { CFEqual($0.device, device) }),
-                  let report = LayerReport(Array(UnsafeBufferPointer(start: data, count: length))) else { return }
+            guard length == 32,
+                  let connection = app.connections.first(where: { CFEqual($0.device, device) }) else { return }
+            let bytes = Array(UnsafeBufferPointer(start: data, count: length))
+            if let pressed = PressedKeys(bytes) {
+                connection.pressed = pressed
+                if app.studioConnection === connection { app.overlay?.view.pressed = pressed }
+                return
+            }
+            guard let report = LayerReport(bytes) else { return }
             connection.report = report
             connection.received = Date()
             app.refresh()
@@ -169,19 +236,39 @@ final class App: NSObject, NSApplicationDelegate {
     func refresh() {
         let active = connections.filter { $0.received != nil }
             .max { $0.received! < $1.received! }
-        guard let report = active?.report else {
-            show("—", detail: connections.isEmpty ? "Toucan disconnected" : "Waiting for layer report")
+        overlay?.view.pressed = active?.pressed ?? PressedKeys()
+        selectStudio(active)
+        let state = paused ? "Paused" : studio?.status ?? "Waiting for keyboard"
+        studioStatus?.title = "Studio: " + state
+        guard let active, let report = active.report else {
+            overlay?.view.sourceLabel = "Studio: " + state
+            show("—", detail: connections.isEmpty ? "Keyboard disconnected" : "Waiting for layer report")
             return
         }
-        show(report.name, detail: "Toucan · layer \(report.index)", rawName: report.rawName)
+        let index = active.profileIndex
+        show(report.name, detail: "\(profiles[index].layout.name) · layer \(report.index)",
+             rawName: report.rawName, profileIndex: index, layerID: report.layerID)
     }
 
-    var lastDisplay: (String, String, String?)?
-    func show(_ title: String, detail: String, rawName: String? = nil) {
+    var lastDisplay: (String, String, String?, Int?, Int?)?
+    func show(_ title: String, detail: String, rawName: String? = nil, profileIndex: Int? = nil, layerID: Int? = nil) {
         // Duplicate reports can repeat the same state; do not resubmit it to the menu-bar renderer.
-        let display = (title, detail, rawName)
+        let display = (title, detail, rawName, profileIndex, layerID)
         if let lastDisplay, lastDisplay == display { return }
+        if let profileIndex, profileIndex != lastDisplay?.3 { overlay?.select(profiles[profileIndex]) }
         overlay?.update(name: rawName ?? (demo ? title : nil), detail: detail)
+        if let layerID {
+            let state = paused ? "Paused" : studio?.status ?? "Unavailable"
+            let snapshot = studio?.reader.snapshot ?? [:]
+            if !snapshot.isEmpty {
+                // Byte 3 is the stable ID, even with duplicate names or a Studio reorder.
+                overlay?.view.keys = snapshot[layerID]
+                overlay?.view.sourceLabel = "Keyboard snapshot · Studio: " + state
+            } else {
+                overlay?.view.sourceLabel = "Local preview · Studio: " + state
+            }
+            if studioMonitor { print("Studio: \(state) · \(snapshot.count) layers") }
+        }
         if let status, let button = status.button {
             let font = button.font ?? NSFont.menuBarFont(ofSize: 0)
             let required = (title as NSString).size(withAttributes: [.font: font]).width + 20
@@ -206,6 +293,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        studio = nil
         hotkey = nil
         overlay?.panel.orderOut(nil)
         for connection in connections {
@@ -217,7 +305,79 @@ final class App: NSObject, NSApplicationDelegate {
     }
 }
 
+func testStudio() {
+    let number = Proto.number, message = Proto.message
+    let binding = try! StudioBinding(number(1, 6) + number(2, 1))
+    let captions = ["macapp 1 0": ["t": "Enter", "s": "Esc"], "macapp": ["t": "Apps"],
+                    "layers_map": ["t": "LAYERS", "s": "Map", "h": "hold"]]
+    precondition(binding.legend([3: "macapp"], [:], captions).shift == "Esc")
+    let corner = binding.legend([3: "layers_map"], [:], captions)
+    precondition(corner.tap == "LAYERS" && corner.shift == "Map" && corner.hold == "hold")
+    precondition(binding.legend([3: "custom_action"], [:], [:]).tap == "Custom Action")
+    var parser = StudioFrame()
+    let special = Data([0xab, 0xac, 0xad, 0, 255])
+    precondition(StudioFrame.encode(special).compactMap { parser.feed($0) } == [special])
+    precondition((try? Proto(Data([10, 8, 1]))) == nil)
+    precondition((try? Proto(Data([8, 128]))) == nil)
+    var requests = [Proto](), states = [String]()
+    let reader = StudioReader(count: 1, send: { bytes in
+        let frames = bytes.compactMap { parser.feed($0) }
+        precondition(frames.count == 1)
+        requests.append(try! Proto(frames[0]))
+    }, changed: { states.append($0) })
+    func deliver(_ body: Data) {
+        let frame = StudioFrame.encode(body)
+        reader.receive(frame.prefix(3))
+        reader.receive(frame.dropFirst(3))
+    }
+    func reply(_ body: Data) {
+        deliver(message(1, number(1, requests.last!.numbers[1]!) + body))
+    }
+    reader.start()
+    precondition((try! requests.last!.child(3)).numbers == [2: 1])
+    reply(message(3, number(2, 0)))
+    precondition(states.last?.contains("Locked") == true && requests.count == 1)
+    deliver(message(2, message(2, number(1, 1))))
+    precondition((try! requests.last!.child(5)).numbers == [1: 1])
+    func layer(_ id: Int, _ usage: Int) -> Data {
+        let binding = number(1, 14) + number(2, usage)
+        return message(1, number(1, id) + message(2, Data("Same".utf8)) + message(3, binding))
+    }
+    let map = layer(9, 0x08070004) + layer(0, 0x070005)
+    reply(message(5, message(1, map)))
+    precondition((try! requests.last!.child(4).child(2)).numbers == [1: 7])
+    reply(message(4, message(2, number(1, 7) + message(2, Data("Key Press".utf8)))))
+    precondition(reader.snapshot[9]?.first?.tap == "⌘A" && reader.snapshot[0]?.first?.tap == "B")
+    precondition(states.last == "Synced")
+    deliver(message(2, message(5, number(1, 1))))
+    deliver(message(2, message(5, number(1, 0))))
+    precondition(requests.count == 4)
+    reply(message(5, message(1, map)))
+    precondition(requests.count == 5)
+    reply(message(5, message(1, layer(0, 0x070006))))
+    precondition(reader.snapshot.count == 1 && reader.snapshot[0]?.first?.tap == "C")
+    deliver(message(2, message(2, number(1, 0))))
+    precondition(states.last?.contains("Locked") == true && requests.count == 5)
+    deliver(message(2, message(2, number(1, 1))))
+    reply(message(5, message(1, message(1, Data()))))
+    precondition(states.last?.contains("mismatch") == true && reader.snapshot[0]?.first?.tap == "C")
+    print("Studio frame, lock, binding, stable ID and change notification tests passed")
+}
+
 func selfTest() {
+    testStudio()
+    var keys = [UInt8](repeating: 0, count: 32)
+    keys[0] = 0x4c; keys[1] = 2
+    keys[2] = 1; keys[6] = 16; keys[9] = 128
+    let held = PressedKeys(keys)!
+    precondition((0...65).filter(held.contains) == [0, 36, 63])
+    precondition(PressedKeys(Array(keys.dropLast())) == nil && LayerReport(keys) == nil)
+    keys[2] = 0; keys[6] = 0; keys[9] = 0
+    precondition(PressedKeys(keys) == PressedKeys())
+    keys[1] = 1
+    precondition(PressedKeys(keys) == nil)
+    keys[0] = 0; keys[1] = 2
+    precondition(PressedKeys(keys) == nil)
     let initialWidth = App.reservedWidth(previous: 0, required: 0)
     let font = NSFont.menuBarFont(ofSize: 0)
     for label in ["BASE", "LAYERS", "NAV", "—"] {
@@ -274,6 +434,22 @@ func selfTest() {
     displayApp.show("—", detail: "Toucan disconnected")
     precondition(displayApp.overlay!.view.keys == nil)
     precondition(displayApp.overlay!.view.heading == "Toucan disconnected")
+    let sample = #"[{"name":"Pad","productContains":"Pad","vendorID":12,"productID":7,"keys":[{"x":-1,"y":0,"width":2,"height":1,"rotation":90,"rx":0,"ry":0}]}]"#
+    let pad = try! KeyboardLayout.decode(Data(sample.utf8))[0]
+    precondition(pad.matches(product: "My PAD", vendor: 12, id: 7))
+    precondition(!pad.matches(product: "My PAD", vendor: 12, id: 8))
+    precondition(!pad.matches(product: "Other", vendor: 12, id: 7))
+    precondition(abs(pad.bounds.minX + 1) < 0.001 && abs(pad.bounds.height - 2) < 0.001)
+    let invalidLayout = sample.replacingOccurrences(of: "width\":2", with: "width\":0")
+    precondition((try? KeyboardLayout.decode(Data(invalidLayout.utf8))) == nil)
+    let single = try! Keymap(data: Data(#"{"BASE":["X"],"BAD":["Y","Z"]}"#.utf8), count: pad.keys.count)
+    precondition(single.keys(for: "BAD") == nil)
+    displayApp.profiles = [KeyboardProfile(layout: .legacy, map: map), KeyboardProfile(layout: pad, map: single)]
+    for index in [0, 1, 0] {
+        displayApp.show("BASE", detail: "Layer 0", rawName: "BASE", profileIndex: index)
+        precondition(displayApp.overlay!.view.keys?.first?.tap == (index == 0 ? "A" : "X"))
+        precondition(displayApp.overlay!.view.keyboard.keys.count == (index == 0 ? 42 : 1))
+    }
     print("Layer report and keymap self-tests passed")
 }
 

@@ -1,0 +1,9 @@
+[{
+  "name": "Macro pad",
+  "productContains": "My Pad",
+  "legends": {"play_stop": {"t": "Play", "s": "Stop"}},
+  "keys": [
+    {"x": 0, "y": 0, "width": 1.5},
+    {"x": 2, "y": 0, "height": 1.25, "rotation": -12}
+  ]
+}]

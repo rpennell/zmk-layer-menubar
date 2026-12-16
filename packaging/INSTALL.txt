@@ -16,7 +16,10 @@ project and intentionally downloaded this release.
 
 Apple's explanation: https://support.apple.com/en-us/102445
 
-The optional keymap overlay needs your own keymap.json in:
+For wireless sync, choose Retry Studio Sync if Bluetooth access is needed. If the menu shows Studio locked, use
+Studio Unlock on your keyboard. Synced overlays need no manual export.
+Pause Studio Sync to release the port for another editor.
+For an optional local fallback, put your own keymap.json in:
 ~/Library/Application Support/ZMK Layer/
 No personal keymap is included. Login startup is not enabled automatically.
 

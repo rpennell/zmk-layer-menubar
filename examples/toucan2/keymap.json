@@ -1,0 +1,164 @@
+{
+  "BASE": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "Q", "W", "E", "R", "T",
+    "Y", "U", "I", "O", "P", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, "A", "S", "D", "F", "G",
+    "H", "J", "K", "L", {"t": "\"", "s": "'"}, {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, "Z", "X", "C", "V", "B",
+    "N", "M", {"t": ",", "s": ";"}, {"t": ".", "s": "?"}, {"t": "-", "s": "_"}, {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Space", "s": "Tab"}, "Left click", {"t": "SYM", "h": "tap or hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "BASE2": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "Q", "W", "E", "R", "T",
+    "Y", "U", "I", "O", "P", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, "A", "S", "D", "F", "G",
+    "H", "J", "K", "L", {"t": "\"", "s": "'"}, {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, "Z", "X", "C", "V", "B",
+    "N", "M", {"t": ",", "s": ";"}, {"t": ".", "s": "?"}, {"t": "-", "s": "_"}, {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Space", "s": "Tab"}, "Left click", {"t": "SYM", "h": "tap or hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "BASE3": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "Q", "W", "E", "R", "T",
+    "Y", "U", "I", "O", "P", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, "A", "S", "D", "F", "G",
+    "H", "J", "K", "L", {"t": "\"", "s": "'"}, {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, "Z", "X", "C", "V", "B",
+    "N", "M", {"t": ",", "s": ";"}, {"t": ".", "s": "?"}, {"t": "-", "s": "_"}, {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Space", "s": "Tab"}, "Left click", {"t": "SYM", "h": "tap or hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "BASE mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "P", "O", "I", "U", "Y",
+    "T", "R", "E", "W", "Q", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, {"t": "\"", "s": "'"}, "L", "K", "J", "H",
+    "G", "F", "D", "S", "A", {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, {"t": "-", "s": "_"}, {"t": ".", "s": "?"}, {"t": ",", "s": ";"}, "M", "N",
+    "B", "V", "C", "X", "Z", {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "SYM", "h": "tap or hold"}, "Left click", {"t": "Space", "s": "Tab"}, {"t": "Shift", "h": "hold"}
+  ],
+  "BASE2 mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "P", "O", "I", "U", "Y",
+    "T", "R", "E", "W", "Q", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, {"t": "\"", "s": "'"}, "L", "K", "J", "H",
+    "G", "F", "D", "S", "A", {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, {"t": "-", "s": "_"}, {"t": ".", "s": "?"}, {"t": ",", "s": ";"}, "M", "N",
+    "B", "V", "C", "X", "Z", {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "SYM", "h": "tap or hold"}, "Left click", {"t": "Space", "s": "Tab"}, {"t": "Shift", "h": "hold"}
+  ],
+  "BASE3 mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "P", "O", "I", "U", "Y",
+    "T", "R", "E", "W", "Q", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, {"t": "\"", "s": "'"}, "L", "K", "J", "H",
+    "G", "F", "D", "S", "A", {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, {"t": "-", "s": "_"}, {"t": ".", "s": "?"}, {"t": ",", "s": ";"}, "M", "N",
+    "B", "V", "C", "X", "Z", {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "SYM", "h": "tap or hold"}, "Left click", {"t": "Space", "s": "Tab"}, {"t": "Shift", "h": "hold"}
+  ],
+  "SYM": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "#", "_", {"t": "[", "s": "{"}, {"t": "]", "s": "}"}, {"t": "\\", "s": "|"},
+    {"t": "+", "s": "-"}, {"t": "&", "s": "7"}, {"t": "Up", "s": "8"}, {"t": "|", "s": "9"}, {"t": "^", "s": "<"}, {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, {"t": "\"", "s": "'"}, {"t": ";", "s": ":"}, {"t": "(", "s": "<"}, {"t": ")", "s": ">"}, {"t": "`", "s": "~"},
+    {"t": "!", "s": "0"}, {"t": "Left", "s": "4"}, {"t": "Down", "s": "5"}, {"t": "Right", "s": "6"}, {"t": ",", "s": "="}, {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, "$", {"t": "'", "s": "\""}, {"t": "-", "s": "_"}, {"t": "?", "s": "!"}, "@",
+    {"t": "*", "s": "/"}, {"t": "!", "s": "1"}, {"t": "=", "s": "2"}, {"t": "%", "s": "3"}, {"t": ".", "s": ">"}, {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, "Enter", "Left click", {"t": "BASE", "h": "select"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "NAV": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "—", "—", "—", "—", "—",
+    "—", "Alt+LEFT", "UP", "Alt+RIGHT", "PG UP", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", {"t": "LCTRL", "h": "sticky"}, {"t": "LALT", "h": "sticky"}, {"t": "Cmd", "h": "sticky"}, {"t": "Shift", "h": "hold"}, "—",
+    "—", "LEFT", "DOWN", "RIGHT", "PG DN", {"t": "Enter", "s": "Esc"},
+    "DOWN", "—", "VOL DN", "MUTE", "VOL UP", "—",
+    "—", "Line start", "—", "Line end", "—", {"t": "Cmd", "h": "sticky"},
+    {"t": "Shift", "h": "hold"}, "Space", "Left click", {"t": "SYM", "h": "tap or hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "MAC": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "lock", "next window", "emoji", "—", "—",
+    "—", "desktop right", "last app", "next window", "—", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "screenshot menu", "screenshot area", "—", "fullscreen", "—",
+    "Spotlight", "Mission Control", "Apps", "app windows", "Mission Control", {"t": "Enter", "s": "Esc"},
+    "DOWN", "—", "—", "—", "—", "—",
+    "—", "—", "—", "—", "—", {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, "LEFT", "Left click", {"t": "SYM", "h": "tap or hold"}, "RIGHT", {"t": "Shift", "h": "hold"}
+  ],
+  "APP": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "quit", "close", "—", "reload", "new tab",
+    "redo", "—", "—", "open", "—", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "select all", "save", "—", "find", "—",
+    "—", "prev tab", "—", "next tab", "—", {"t": "Enter", "s": "Esc"},
+    "DOWN", "undo", "cut", "copy", "paste", "—",
+    "new", "—", "settings", "—", "—", {"t": "Cmd", "h": "sticky"},
+    {"t": "Shift", "h": "hold"}, "Space", "Left click", {"t": "SYM", "h": "tap or hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "CODE": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "quick fix", "—", "explorer", "—", "terminal",
+    "—", "usages", "prev problem", "symbol", "open file", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "agents", "split", "definition", "search all", "git",
+    "—", "prev tab", "next problem", "next tab", "—", {"t": "Enter", "s": "Esc"},
+    "DOWN", "back", "forward", "commands", "—", "sidebar",
+    "rename", "problems", "—", "—", "comment", {"t": "Cmd", "h": "sticky"},
+    {"t": "Shift", "h": "hold"}, "Space", "Left click", {"t": "SYM", "h": "tap or hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "Shift", "h": "hold"}
+  ],
+  "SYM mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, {"t": "^", "s": "<"}, {"t": "|", "s": "9"}, {"t": "Up", "s": "8"}, {"t": "&", "s": "7"}, {"t": "+", "s": "-"},
+    {"t": "\\", "s": "|"}, {"t": "]", "s": "}"}, {"t": "[", "s": "{"}, "_", "#", {"t": "LAYER", "h": "hold", "s": "Map"},
+    {"t": "Up", "s": "Left"}, {"t": ",", "s": "="}, {"t": "Right", "s": "6"}, {"t": "Down", "s": "5"}, {"t": "Left", "s": "4"}, {"t": "!", "s": "0"},
+    {"t": "`", "s": "~"}, {"t": ")", "s": ">"}, {"t": "(", "s": "<"}, {"t": ";", "s": ":"}, {"t": "\"", "s": "'"}, {"t": "Enter", "s": "Esc"},
+    {"t": "Down", "s": "Right"}, {"t": ".", "s": ">"}, {"t": "%", "s": "3"}, {"t": "=", "s": "2"}, {"t": "!", "s": "1"}, {"t": "*", "s": "/"},
+    "@", {"t": "?", "s": "!"}, {"t": "-", "s": "_"}, {"t": "'", "s": "\""}, "$", {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "BASE", "h": "select"}, "Left click", "Enter", {"t": "Shift", "h": "hold"}
+  ],
+  "NAV mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "PG UP", "Alt+RIGHT", "UP", "Alt+LEFT", "—",
+    "—", "—", "—", "—", "—", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "PG DN", "RIGHT", "DOWN", "LEFT", "—",
+    "—", {"t": "Shift", "h": "hold"}, {"t": "Cmd", "h": "sticky"}, {"t": "LALT", "h": "sticky"}, {"t": "LCTRL", "h": "sticky"}, {"t": "Enter", "s": "Esc"},
+    "DOWN", "—", "Line end", "—", "Line start", "—",
+    "—", "VOL UP", "MUTE", "VOL DN", "—", {"t": "Cmd", "h": "sticky"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "SYM", "h": "tap or hold"}, "Left click", "Space", {"t": "Shift", "h": "hold"}
+  ],
+  "MAC mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "—", "next window", "last app", "desktop right", "—",
+    "—", "—", "emoji", "next window", "lock", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "Mission Control", "app windows", "Apps", "Mission Control", "Spotlight",
+    "—", "fullscreen", "—", "screenshot area", "screenshot menu", {"t": "Enter", "s": "Esc"},
+    "DOWN", "—", "—", "—", "—", "—",
+    "—", "—", "—", "—", "—", {"t": "MAC", "h": "toggle"},
+    {"t": "Shift", "h": "hold"}, "LEFT", {"t": "SYM", "h": "tap or hold"}, "Left click", "RIGHT", {"t": "Shift", "h": "hold"}
+  ],
+  "APP mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "—", "open", "—", "—", "redo",
+    "new tab", "reload", "—", "close", "quit", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "—", "next tab", "—", "prev tab", "—",
+    "—", "find", "—", "save", "select all", {"t": "Enter", "s": "Esc"},
+    "DOWN", "—", "—", "settings", "—", "new",
+    "—", "paste", "copy", "cut", "undo", {"t": "Cmd", "h": "sticky"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "SYM", "h": "tap or hold"}, "Left click", "Space", {"t": "Shift", "h": "hold"}
+  ],
+  "CODE mirrored": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "open file", "symbol", "prev problem", "usages", "—",
+    "terminal", "—", "explorer", "—", "quick fix", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "UP", "—", "next tab", "next problem", "prev tab", "—",
+    "git", "search all", "definition", "split", "agents", {"t": "Enter", "s": "Esc"},
+    "DOWN", "comment", "—", "—", "problems", "rename",
+    "sidebar", "—", "commands", "forward", "back", {"t": "Cmd", "h": "sticky"},
+    {"t": "Shift", "h": "hold"}, {"t": "Backspace", "s": "Delete"}, {"t": "SYM", "h": "tap or hold"}, "Left click", "Space", {"t": "Shift", "h": "hold"}
+  ],
+  "INPUT": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "BLE Flash half", "Studio unlock", "Flash LEFT", "Flash RIGHT", "—",
+    "—", "Flash LEFT", "Flash RIGHT", "Studio unlock", "BLE Flash half", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "Device 5", "Device 4", "Device 3", "Device 2", "Device 1", "—",
+    "—", "Device 1", "Device 2", "Device 3", "Device 4", "Device 5",
+    "—", "—", "Bluetooth", "USB", {"t": "Clear bond", "h": "pair anew"}, "—",
+    "—", {"t": "Clear bond", "h": "pair anew"}, "USB", "Bluetooth", "—", "—",
+    {"t": "Shift", "h": "hold"}, "—", "—", "—", "—", {"t": "Shift", "h": "hold"}
+  ],
+  "LAYER": [
+    {"t": "LAYER", "h": "hold", "s": "Map"}, "—", "—", "—", {"t": "CODE", "s": "transpose"}, {"t": "INPUT", "h": "select"},
+    {"t": "INPUT", "h": "select"}, {"t": "CODE", "s": "transpose"}, "—", "—", "—", {"t": "LAYER", "h": "hold", "s": "Map"},
+    "—", {"t": "MAC", "s": "transpose"}, {"t": "APP", "s": "transpose"}, {"t": "NAV", "s": "transpose"}, {"t": "BASE", "s": "transpose"}, {"t": "LAYER", "h": "select"},
+    {"t": "LAYER", "h": "select"}, {"t": "BASE", "s": "transpose"}, {"t": "NAV", "s": "transpose"}, {"t": "APP", "s": "transpose"}, {"t": "MAC", "s": "transpose"}, "—",
+    "—", "—", "—", {"t": "BASE3", "s": "transpose"}, {"t": "BASE2", "s": "transpose"}, "—",
+    "—", {"t": "BASE2", "s": "transpose"}, {"t": "BASE3", "s": "transpose"}, "—", "—", "—",
+    {"t": "Shift", "h": "hold"}, "—", "—", "—", "—", {"t": "Shift", "h": "hold"}
+  ]
+}

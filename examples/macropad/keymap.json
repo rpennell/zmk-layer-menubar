@@ -1,0 +1,4 @@
+{
+  "BASE": ["Mute", {"t": "Play", "s": "Stop"}],
+  "NAV": ["Left", "Right"]
+}

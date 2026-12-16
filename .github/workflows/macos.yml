@@ -25,6 +25,7 @@ jobs:
           name: macos-universal
           path: |
             .build/release/zmk-layer-menubar-macos-universal.dmg
+            .build/release/zmk-layer-configs.zip
             .build/release/SHA256SUMS
             .build/release/INSTALL.txt
           if-no-files-found: error
@@ -48,7 +49,7 @@ jobs:
         run: >-
           gh release create "$RELEASE_TAG" --verify-tag --generate-notes
           --title "$RELEASE_TAG" --notes-file release/INSTALL.txt
-          release/zmk-layer-menubar-macos-universal.dmg release/SHA256SUMS
+          release/zmk-layer-menubar-macos-universal.dmg release/zmk-layer-configs.zip release/SHA256SUMS
       - uses: actions/checkout@v7
         with:
           ref: main
