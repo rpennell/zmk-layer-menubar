@@ -15,9 +15,9 @@ struct Keycap {
 
 struct Keymap {
     let layers: [String: [Keycap]]
-    init(data: Data) throws {
+    init(data: Data, count: Int = KeyboardLayout.legacy.keys.count) throws {
         let raw = try JSONSerialization.jsonObject(with: data) as? [String: [Any]] ?? [:]
-        layers = raw.filter { $0.value.count == 42 }.mapValues { $0.map(Keycap.init) }
+        layers = raw.filter { $0.value.count == count }.mapValues { $0.map(Keycap.init) }
     }
     func keys(for rawName: String) -> [Keycap]? {
         if let keys = layers[rawName] { return keys }
@@ -35,9 +35,25 @@ struct Keymap {
     }
 }
 
+// Raw HID type 2 is a complete snapshot, not a key event stream.
+struct PressedKeys: Equatable {
+    private let mask: UInt64
+    init() { mask = 0 }
+    init?(_ bytes: [UInt8]) {
+        guard bytes.count == 32, bytes[0] == 0x4c, bytes[1] == 2 else { return nil }
+        mask = bytes[2..<10].reversed().reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+    }
+    func contains(_ index: Int) -> Bool {
+        (0..<64).contains(index) && mask & (UInt64(1) << index) != 0
+    }
+}
+
 final class KeymapView: NSView {
+    var pressed = PressedKeys() { didSet { if pressed != oldValue { needsDisplay = true } } }
+    var keyboard = KeyboardLayout.legacy { didSet { needsDisplay = true } }
     var keys: [Keycap]? { didSet { needsDisplay = true } }
-    var heading = "Waiting for Toucan" { didSet { needsDisplay = true } }
+    var sourceLabel = "Local keymap preview · may differ from firmware" { didSet { needsDisplay = true } }
+    var heading = "Waiting for keyboard" { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { true }
 
@@ -58,23 +74,47 @@ final class KeymapView: NSView {
         }
         text(heading, NSRect(x: 10, y: 8, width: 830, height: 24), size: 18)
         if let keys {
-            for (index, key) in keys.enumerated() {
-                let row = index < 36 ? index / 12 : 3
-                let col = index < 36 ? index % 12 : index - 33
-                let x = CGFloat(col) * 65 + (col >= 6 ? 45 : 15)
-                let rect = NSRect(x: x, y: CGFloat(row) * 67 + 40, width: 61, height: 62)
-                NSColor.controlBackgroundColor.setFill()
-                NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7).fill()
-                NSColor.separatorColor.setStroke()
-                NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7).stroke()
-                text(key.shift, NSRect(x: x + 2, y: rect.minY + 3, width: 57, height: 15), size: 10, color: .secondaryLabelColor)
-                text(key.tap, NSRect(x: x + 2, y: rect.minY + 20, width: 57, height: 27), size: key.tap.count > 8 ? 9 : 12, wrap: true)
-                text(key.hold, NSRect(x: x + 2, y: rect.minY + 45, width: 57, height: 14), size: 9, color: .secondaryLabelColor)
+            context.saveGState()
+            let box = keyboard.bounds
+            let unit = min(820 / box.width, 275 / box.height, 70)
+            context.translateBy(x: 425 - box.midX * unit, y: 179 - box.midY * unit)
+            for (index, pair) in zip(keyboard.keys, keys).enumerated() {
+                let (position, key) = pair
+                let down = pressed.contains(index)
+                let secondary: NSColor = down ? .white : .secondaryLabelColor
+                context.saveGState()
+                defer { context.restoreGState() }
+                context.scaleBy(x: unit, y: unit)
+                context.concatenate(position.transform)
+                context.translateBy(x: position.x, y: position.y)
+                // Use a 65-point design grid per key unit, including the legends.
+                context.scaleBy(x: 1 / 65, y: 1 / 65)
+                let w = position.rect.width * 65, h = position.rect.height * 65
+                let inset = min(2, min(w, h) / 10)
+                let rect = CGRect(x: 0, y: 0, width: w, height: h).insetBy(dx: inset, dy: inset)
+                let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
+                let fill = down ? NSColor(srgbRed: 0.06, green: 0.34, blue: 0.76, alpha: 1) : .controlBackgroundColor
+                fill.setFill()
+                path.fill()
+                path.lineWidth = down ? 2 : 1
+                (down ? NSColor.systemCyan : NSColor.separatorColor).setStroke()
+                path.stroke()
+                path.addClip()
+                let fontScale = min(1, w / 65, h / 65)
+                func line(_ y: CGFloat, _ height: CGFloat) -> CGRect {
+                    CGRect(x: 4 * fontScale, y: y * h, width: w - 8 * fontScale, height: height * h)
+                }
+                text(key.shift, line(0.07, 0.23), size: 10 * fontScale, color: secondary)
+                text(key.tap, line(0.33, 0.41), size: (key.tap.count > 8 ? 9 : 12) * fontScale, color: down ? .white : .labelColor, wrap: true)
+                text(key.hold, line(0.74, 0.22), size: 9 * fontScale, color: secondary)
             }
+            context.restoreGState()
         } else {
             text("No matching keymap available", NSRect(x: 20, y: 150, width: 810, height: 30), size: 18)
         }
-        text("Local keymap preview · may differ from firmware · F18 to hide", NSRect(x: 10, y: 329, width: 830, height: 20), size: 11, color: .secondaryLabelColor)
+        let shortcut = keys?.contains { $0.tap == "LAYERS" && $0.shift == "Map" } == true
+            ? "Shift + LAYERS or F18" : "F18"
+        text(sourceLabel + " · " + shortcut + " to hide", NSRect(x: 10, y: 329, width: 830, height: 20), size: 11, color: .secondaryLabelColor)
         context.restoreGState()
     }
 }
@@ -83,7 +123,7 @@ final class Overlay: NSObject, NSWindowDelegate {
     let defaults: UserDefaults
     let panel: NSPanel
     let view = KeymapView()
-    let map: Keymap?
+    var map: Keymap?
     var onChange: ((Bool) -> Void)?
     var enabled: Bool { defaults.bool(forKey: "showKeymap") }
 
@@ -94,7 +134,7 @@ final class Overlay: NSObject, NSWindowDelegate {
                         styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
                         backing: .buffered, defer: false)
         super.init()
-        panel.title = "Toucan Keymap"
+        panel.title = "ZMK Keymap"
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = true
@@ -106,6 +146,11 @@ final class Overlay: NSObject, NSWindowDelegate {
         panel.contentView = view
         panel.delegate = self
         panel.setFrameAutosaveName("KeymapOverlay")
+    }
+    func select(_ profile: KeyboardProfile) {
+        map = profile.map
+        view.keyboard = profile.layout
+        panel.title = profile.layout.name + " Keymap"
     }
     func setEnabled(_ value: Bool) {
         defaults.set(value, forKey: "showKeymap")

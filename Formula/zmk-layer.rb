@@ -12,7 +12,9 @@ class ZmkLayer < Formula
     # scripts/build.sh also starts AppKit, which needs a graphical session outside the build sandbox.
     system "xcrun", "swiftc", "-O", "-o", "zmk-layer-menubar", *Dir["Sources/*.swift"],
            "-framework", "AppKit", "-framework", "IOKit", "-framework", "Carbon"
-    bin.install "zmk-layer-menubar"
+    libexec.install "zmk-layer-menubar"
+    libexec.install "examples/toucan2/layouts.json" => "default-layouts.json" if File.exist?("examples/toucan2/layouts.json")
+    bin.install_symlink libexec/"zmk-layer-menubar"
   end
 
   service do

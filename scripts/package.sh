@@ -22,13 +22,16 @@ esac
 app="$stage/dmg/ZMK Layer.app"
 mkdir -p "$app/Contents/MacOS"
 cp "$stage/zmk-layer-menubar/zmk-layer-menubar" "$app/Contents/MacOS/"
+mkdir -p "$app/Contents/Resources"
+cp examples/toucan2/layouts.json "$app/Contents/Resources/default-layouts.json"
 cp packaging/Info.plist "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+codesign --force --sign "${ZMK_SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app"
 cp packaging/INSTALL.txt .build/release/INSTALL.txt
 ln -s /Applications "$stage/dmg/Applications"
 hdiutil create -ov -format UDZO -volname 'ZMK Layer' \
   -srcfolder "$stage/dmg" .build/release/zmk-layer-menubar-macos-universal.dmg
 hdiutil verify .build/release/zmk-layer-menubar-macos-universal.dmg
+(cd examples && zip -q -X ../.build/release/zmk-layer-configs.zip README.md macropad/*.json toucan2/*.json)
 cd .build/release
-shasum -a 256 zmk-layer-menubar-macos-universal.dmg > SHA256SUMS
+shasum -a 256 zmk-layer-menubar-macos-universal.dmg zmk-layer-configs.zip > SHA256SUMS
