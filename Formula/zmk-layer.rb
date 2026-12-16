@@ -1,10 +1,9 @@
 class ZmkLayer < Formula
   desc "Display the active Toucan keyboard layer in the menu bar"
   homepage "https://github.com/rpennell/zmk-layer-menubar"
-  url "https://github.com/rpennell/zmk-layer-menubar/archive/refs/tags/v1.0.3.tar.gz"
-  sha256 "ffa995997448affcef92de1d887fa92270659a245091880176127b128ba1a47f"
+  url "https://github.com/rpennell/zmk-layer-menubar/archive/refs/tags/v1.1.0.tar.gz"
+  sha256 "250b5f3eaf9bae5325540a81c9d63cde20671393735d411b7f3179085bcb1084"
   license "MIT"
-  revision 1
 
   depends_on macos: :ventura
 

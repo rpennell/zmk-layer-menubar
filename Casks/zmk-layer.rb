@@ -1,6 +1,6 @@
 cask "zmk-layer" do
-  version "1.0.3"
-  sha256 "0f01e57e6bbdfc43d29a16c4b327949d080662f806ddea0cefe09859f543b7b0"
+  version "1.1.0"
+  sha256 "117352f855d64032847ef423a570dfbf4279c552cc7e8470fa3c4f19cc558df2"
 
   url "https://github.com/rpennell/zmk-layer-menubar/releases/download/v#{version}/zmk-layer-menubar-macos-universal.dmg"
   name "ZMK Layer"
