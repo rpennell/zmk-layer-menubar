@@ -13,8 +13,12 @@ layers = yaml.safe_load(pathlib.Path(sys.argv[1]).read_text())["layers"]
 assert layers and all(len(keys) == 42 for keys in layers.values()), "Expected 42-key Toucan layers"
 assert all(isinstance(k, (str, int, dict)) for keys in layers.values() for k in keys)
 output = pathlib.Path(sys.argv[2])
+# Seed new exports from the example; preserve local labels (including an empty list).
+previous = output if output.exists() else pathlib.Path("examples/toucan2/keymap.json")
+gestures = json.loads(previous.read_text()).get("$gestures", [])
+export = {"$gestures": gestures, **layers}
 temp = output.with_suffix('.tmp')
-temp.write_text(json.dumps(layers, ensure_ascii=False))
+temp.write_text(json.dumps(export, ensure_ascii=False))
 temp.replace(output)
 print(f"Exported {len(layers)} local keymap layers")
 PY

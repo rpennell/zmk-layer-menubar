@@ -13,11 +13,65 @@ struct Keycap {
     }
 }
 
+// Type 3 describes the last gesture since contact, not a held mouse button.
+enum TrackpadGesture: UInt8, CaseIterable {
+    case clear = 0, tap, twoFingerTap
+    case scrollUp, scrollDown, scrollLeft, scrollRight
+    case zoomIn, zoomOut
+    case swipeUp, swipeDown, swipeLeft, swipeRight
+
+    init?(_ bytes: [UInt8]) {
+        guard bytes.count == 32, bytes[0] == 0x4c, bytes[1] == 3 else { return nil }
+        self.init(rawValue: bytes[2])
+    }
+
+    var id: String {
+        switch self {
+        case .clear: return ""
+        case .tap: return "tap"
+        case .twoFingerTap: return "twoFingerTap"
+        case .scrollUp, .scrollDown, .scrollLeft, .scrollRight: return "scroll"
+        case .zoomIn, .zoomOut: return "pinch"
+        case .swipeUp, .swipeDown, .swipeLeft, .swipeRight: return "swipe"
+        }
+    }
+
+    var indicator: String {
+        switch self {
+        case .scrollUp, .swipeUp: return "↑"
+        case .scrollDown, .swipeDown: return "↓"
+        case .scrollLeft, .swipeLeft: return "←"
+        case .scrollRight, .swipeRight: return "→"
+        case .zoomIn: return "+"
+        case .zoomOut: return "−"
+        default: return ""
+        }
+    }
+}
+
+struct GestureLabel {
+    let id, label: String
+}
+
 struct Keymap {
     let layers: [String: [Keycap]]
+    let gestures: [GestureLabel]
     init(data: Data, count: Int = KeyboardLayout.legacy.keys.count) throws {
-        let raw = try JSONSerialization.jsonObject(with: data) as? [String: [Any]] ?? [:]
-        layers = raw.filter { $0.value.count == count }.mapValues { $0.map(Keycap.init) }
+        var raw = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        // Keep the metadata separate even for a keypad with as many keys as labels.
+        let entries = raw.removeValue(forKey: "$gestures") as? [Any] ?? []
+        var seen = Set<String>()
+        gestures = entries.compactMap { entry in
+            guard let fields = entry as? [String: Any], let id = fields["id"] as? String,
+                  !id.isEmpty, TrackpadGesture.allCases.contains(where: { $0.id == id }),
+                  let label = fields["label"] as? String, !label.isEmpty,
+                  seen.insert(id).inserted else { return nil }
+            return GestureLabel(id: id, label: label)
+        }
+        layers = raw.compactMapValues { value in
+            guard let keys = value as? [Any], keys.count == count else { return nil }
+            return keys.map(Keycap.init)
+        }
     }
     func keys(for rawName: String) -> [Keycap]? {
         if let keys = layers[rawName] { return keys }
@@ -50,6 +104,10 @@ struct PressedKeys: Equatable {
 
 final class KeymapView: NSView {
     var pressed = PressedKeys() { didSet { if pressed != oldValue { needsDisplay = true } } }
+    var gestures: [GestureLabel] = [] { didSet { needsDisplay = true } }
+    var gesture = TrackpadGesture.clear {
+        didSet { if gesture != oldValue && !gestures.isEmpty { needsDisplay = true } }
+    }
     var keyboard = KeyboardLayout.legacy { didSet { needsDisplay = true } }
     var keys: [Keycap]? { didSet { needsDisplay = true } }
     var sourceLabel = "Local keymap preview · may differ from firmware" { didSet { needsDisplay = true } }
@@ -114,7 +172,23 @@ final class KeymapView: NSView {
         }
         let shortcut = keys?.contains { $0.tap == "LAYERS" && $0.shift == "Map" } == true
             ? "Shift + LAYERS or F18" : "F18"
-        text(sourceLabel + " · " + shortcut + " to hide", NSRect(x: 10, y: 329, width: 830, height: 20), size: 11, color: .secondaryLabelColor)
+        let showGestures = keys != nil && !gestures.isEmpty
+        if showGestures {
+            let width = 820 / CGFloat(gestures.count)
+            for (i, item) in gestures.enumerated() {
+                let active = item.id == gesture.id
+                let rect = NSRect(x: 17 + CGFloat(i) * width, y: 317, width: width - 4, height: 20)
+                let fill = active ? NSColor(srgbRed: 0.06, green: 0.34, blue: 0.76, alpha: 1)
+                                  : NSColor.labelColor.withAlphaComponent(0.06)
+                fill.setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
+                let icon = active ? gesture.indicator : (item.id == "swipe" ? "↔ ↕" : "")
+                let caption = icon.isEmpty ? item.label : item.label + " " + icon
+                text(caption, rect.insetBy(dx: 4, dy: 2), size: 12, color: active ? .white : .labelColor)
+            }
+        }
+        text(sourceLabel + " · " + shortcut + " to hide",
+             NSRect(x: 10, y: showGestures ? 339 : 329, width: 830, height: 20), size: 11, color: .secondaryLabelColor)
         context.restoreGState()
     }
 }
@@ -143,12 +217,15 @@ final class Overlay: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentMinSize = NSSize(width: 600, height: 255)
         panel.contentAspectRatio = NSSize(width: 850, height: 360)
+        view.gestures = map?.gestures ?? []
         panel.contentView = view
         panel.delegate = self
         panel.setFrameAutosaveName("KeymapOverlay")
     }
     func select(_ profile: KeyboardProfile) {
         map = profile.map
+        view.gestures = map?.gestures ?? []
+        view.gesture = .clear
         view.keyboard = profile.layout
         panel.title = profile.layout.name + " Keymap"
     }

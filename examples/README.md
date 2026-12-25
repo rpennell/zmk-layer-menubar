@@ -16,3 +16,8 @@ Back up any existing files first. No firmware is changed.
 Studio data takes precedence over the offline map. Use **Pause Studio Sync** to
 preview local labels. In a legend, `t` is tap, `s` is Shift and `h` is hold.
 Pressed-key highlights require Raw HID position reports from the keyboard.
+
+For the trackpad row, edit `$gestures` in the same [keymap.json](toucan2/keymap.json)
+as the layers. Keep each ID, change its label, reorder entries or remove them,
+then restart the app. Live highlighting requires gesture reports from the central
+firmware; these labels do not rebind gestures.

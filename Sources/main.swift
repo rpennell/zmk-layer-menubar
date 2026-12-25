@@ -86,6 +86,7 @@ final class App: NSObject, NSApplicationDelegate {
         guard studioConnection !== connection else { return }
         studio = nil
         studioConnection = connection
+        overlay?.view.gesture = .clear
         lastDisplay = nil
         guard let connection, !paused, !monitor || studioMonitor else { return }
         let device = connection.device
@@ -103,6 +104,11 @@ final class App: NSObject, NSApplicationDelegate {
     @objc func toggleOverlay() {
         guard let overlay else { return }
         overlay.setEnabled(!overlay.enabled)
+    }
+
+    @objc func nextDemoGesture() {
+        guard let view = overlay?.view else { return }
+        view.gesture = TrackpadGesture(rawValue: view.gesture.rawValue + 1) ?? .clear
     }
 
     @objc func nextDemoLayer() {
@@ -141,6 +147,9 @@ final class App: NSObject, NSApplicationDelegate {
                 menu.addItem(withTitle: "Pause Studio Sync", action: #selector(pauseStudio(_:)), keyEquivalent: "").target = self
             }
             if demo {
+                if profiles.first?.map?.gestures.isEmpty == false {
+                    menu.addItem(withTitle: "Next Demo Gesture", action: #selector(nextDemoGesture), keyEquivalent: "").target = self
+                }
                 menu.addItem(withTitle: "Next Demo Layer", action: #selector(nextDemoLayer), keyEquivalent: "").target = self
             }
             menu.addItem(.separator())
@@ -200,6 +209,10 @@ final class App: NSObject, NSApplicationDelegate {
             guard length == 32,
                   let connection = app.connections.first(where: { CFEqual($0.device, device) }) else { return }
             let bytes = Array(UnsafeBufferPointer(start: data, count: length))
+            if let gesture = TrackpadGesture(bytes) {
+                if app.studioConnection === connection { app.overlay?.view.gesture = gesture }
+                return
+            }
             if let pressed = PressedKeys(bytes) {
                 connection.pressed = pressed
                 if app.studioConnection === connection { app.overlay?.view.pressed = pressed }
@@ -411,10 +424,25 @@ func selfTest() {
     precondition(LayerReport(packet("NAV\n")) == nil)
     precondition(LayerReport(packet("NEW", index: 27))?.index == 27)
     precondition(LayerReport(packet("BASE mirrored"))?.rawName == "BASE mirrored")
+    var gesturePacket = [UInt8](repeating: 0, count: 32)
+    gesturePacket[0] = 0x4c; gesturePacket[1] = 3
+    let gestures: [TrackpadGesture] = [.clear, .tap, .twoFingerTap, .scrollUp, .scrollDown,
+        .scrollLeft, .scrollRight, .zoomIn, .zoomOut, .swipeUp, .swipeDown, .swipeLeft, .swipeRight]
+    for (index, gesture) in gestures.enumerated() {
+        gesturePacket[2] = UInt8(index)
+        precondition(TrackpadGesture(gesturePacket) == gesture)
+        precondition(LayerReport(gesturePacket) == nil && PressedKeys(gesturePacket) == nil)
+    }
+    precondition(TrackpadGesture(packet("BASE")) == nil && TrackpadGesture([]) == nil)
+    gesturePacket[2] = 13
+    precondition(TrackpadGesture(gesturePacket) == nil)
+    let custom = try! Keymap(data: Data(#"{"BASE":["A"],"$gestures":[{"id":"pinch","label":"Scale"}]}"#.utf8), count: 1)
+    precondition(custom.layers.count == 1 && custom.gestures.first?.label == "Scale")
     let fixture: [String: [Any]] = ["BASE": Array(repeating: "A", count: 42),
         "MIRROR": Array(repeating: ["t": "B", "s": "!", "h": "hold"], count: 42),
         "LAYER": Array(repeating: "Pick", count: 42), "BAD": ["short"]]
     let map = try! Keymap(data: JSONSerialization.data(withJSONObject: fixture))
+    precondition(map.gestures.isEmpty)
     precondition(map.keys(for: "BASE")?.first?.tap == "A")
     precondition(map.keys(for: "BASE mirrored")?.first?.tap == "B")
     precondition(map.keys(for: "BASE_M")?.first?.shift == "!")

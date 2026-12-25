@@ -1,4 +1,11 @@
 {
+  "$gestures": [
+    {"id": "tap", "label": "1-finger tap · Click"},
+    {"id": "twoFingerTap", "label": "2-finger tap · Right click"},
+    {"id": "scroll", "label": "2-finger slide · Scroll"},
+    {"id": "pinch", "label": "Pinch · Zoom"},
+    {"id": "swipe", "label": "3-finger swipe · ⌃⌘"}
+  ],
   "BASE": [
     {"t": "LAYER", "h": "hold", "s": "Map"}, "Q", "W", "E", "R", "T",
     "Y", "U", "I", "O", "P", {"t": "LAYER", "h": "hold", "s": "Map"},
